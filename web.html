@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tiger-hubBD Web</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' };</script>
+  <style>
+    #videoContainer { position: sticky; top: 0; z-index: 50; }
+    .highlight-icon { transform: scale(1.2); transition: transform 0.3s ease; }
+    .floating-btn { transition: opacity 0.3s ease; }
+    .blinking-border {
+      border: 4px solid red;
+      animation: blink-border 1s infinite;
+    }
+    @keyframes blink-border {
+      0% { border-color: red; }
+      50% { border-color: transparent; }
+      100% { border-color: red; }
+    }
+  </style>
+</head>
+<body class="bg-gray-900 text-white p-4 transition-colors duration-300">
+  <div class="max-w-5xl mx-auto">
+    <!-- Header with logo and title -->
+    <div class="text-center mb-4 flex justify-center items-center gap-2">
+      <img src="https://i.ibb.co/TBzybW5V/file-00000000b49c61f990e97419e9894016.png" alt="Logo" class="w-10 h-10 rounded" />
+      <h1 class="text-2xl font-bold">Tiger-hubBD Web</h1>
+    </div>
+
+    <!-- Video Player -->
+    <div id="videoContainer" class="relative mb-6 bg-black rounded-lg shadow-lg">
+      <video id="videoPlayer" controls class="w-full h-64 rounded-lg" autoplay></video>
+      <div class="absolute bottom-2 right-2 z-30 text-red-500 italic text-sm font-semibold">Tiger-hubBD</div>
+    </div>
+
+    <!-- Filter Controls -->
+    <div class="flex flex-col md:flex-row md:items-center gap-4 mb-4">
+      <div class="flex items-center gap-2 flex-grow">
+        <label for="categorySelect">Category:</label>
+        <select id="categorySelect" class="text-black px-2 py-1 rounded"><option value="All">All</option></select>
+      </div>
+      <div class="flex-1">
+        <input type="text" id="searchInput" placeholder="🔍 Search channels..." class="w-full text-black px-3 py-2 rounded" />
+      </div>
+      <div>
+        <label class="inline-flex items-center space-x-2">
+          <input type="checkbox" id="favoriteToggle" class="w-4 h-4" />
+          <span>Show Favorites Only</span>
+        </label>
+      </div>
+      <div class="ml-auto">
+        <button id="modeToggle" class="bg-gray-700 hover:bg-gray-600 text-white px-2 py-1 rounded">☀️/🌙</button>
+      </div>
+    </div>
+
+    <!-- Channel Grid -->
+    <div id="channelList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+  </div>
+
+  <!-- Floating Button -->
+  <button id="floatingBtn" onclick="scrollToContact()" class="fixed bottom-6 right-6 z-50 bg-red-600 hover:bg-red-700 p-4 rounded-full shadow-xl floating-btn">
+    <img src="https://cdn-icons-png.flaticon.com/512/2111/2111646.png" alt="Go to Contact" class="w-8 h-8" />
+  </button>
+
+  <!-- Contact Section -->
+  <footer id="contactSection" class="mt-10 text-center border-t border-gray-700 pt-4">
+    <h2 class="text-lg font-semibold mb-2">📬 Contact Me</h2>
+    <div class="flex justify-center space-x-6 mb-4">
+      <a href="https://wa.me/+96878077459" target="_blank" class="contact-icon">
+        <img src="https://cdn-icons-png.flaticon.com/512/733/733585.png" alt="WhatsApp" class="w-8 h-8 transition-transform duration-300" />
+      </a>
+      <a href="https://t.me/tigerhubBDiptv" target="_blank" class="contact-icon">
+        <img src="https://cdn-icons-png.flaticon.com/512/2111/2111646.png" alt="Telegram" class="w-8 h-8 transition-transform duration-300" />
+      </a>
+      <a href="https://www.facebook.com/mehedi.mishu.1" target="_blank" class="contact-icon">
+        <img src="https://cdn-icons-png.flaticon.com/512/733/733547.png" alt="Facebook" class="w-8 h-8 transition-transform duration-300" />
+      </a>
+    </div>
+    <p class="text-red-500 italic mb-2">Copyright & Designer : Mehedi Hasan Mishu</p>
+    <img src="https://simgbb.com/avatar/kKFzgW6rvPxt.jpg" alt="Placeholder Photo" class="mx-auto w-24 h-24 rounded-full blinking-border" />
+  </footer>
+
+  <script>
+    const m3uUrl = "https://tiger-hub.vercel.app/Tv/mjunoon-tv.m3u";
+    const proxy = "https://cors-anywhere.herokuapp.com/";
+    const defaultLogo = "https://i.ibb.co/TBzybW5V/file-00000000b49c61f990e97419e9894016.png";
+
+    let allChannels = [], filteredChannels = [], currentIndex = 0;
+    let favoriteChannels = JSON.parse(localStorage.getItem("favorites")) || [];
+
+    async function loadM3U(url) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Direct fetch failed");
+        return await res.text();
+      } catch {
+        const res = await fetch(proxy + url);
+        if (!res.ok) throw new Error("Proxy fetch failed");
+        return await res.text();
+      }
+    }
+
+    async function init() {
+      try {
+        const text = await loadM3U(m3uUrl);
+        const lines = text.split("\n");
+        lines.forEach((line, i) => {
+          if (line.startsWith("#EXTINF")) {
+            const name = (line.match(/,(.*)$/) || [])[1]?.trim() || "Unknown";
+            const group = (line.match(/group-title=\"([^\"]+)\"/) || [])[1] || "Uncategorized";
+            const logo = (line.match(/tvg-logo=\"([^\"]+)\"/) || [])[1] || defaultLogo;
+            const url = lines[i + 1]?.trim();
+            if (url?.startsWith("http")) {
+              allChannels.push({ name, group, logo, url });
+            }
+          }
+        });
+        populateCategories();
+        applyFilters();
+      } catch (err) {
+        console.error(err);
+        alert("Unable to load M3U, please check URL or proxy.");
+      }
+    }
+
+    function populateCategories() {
+      const s = document.getElementById("categorySelect");
+      s.innerHTML = "<option value=\"All\">All</option>";
+      [...new Set(allChannels.map(c => c.group))].forEach(g => {
+        const o = document.createElement("option");
+        o.value = g;
+        o.textContent = g;
+        s.appendChild(o);
+      });
+    }
+
+    function applyFilters() {
+      const cat = document.getElementById("categorySelect").value;
+      const txt = document.getElementById("searchInput").value.toLowerCase();
+      const favOnly = document.getElementById("favoriteToggle").checked;
+      filteredChannels = allChannels.filter(c =>
+        (cat === "All" || c.group === cat) &&
+        c.name.toLowerCase().includes(txt) &&
+        (!favOnly || favoriteChannels.some(f => f.url === c.url))
+      );
+      renderChannels();
+    }
+
+    function renderChannels() {
+      const list = document.getElementById("channelList");
+      list.innerHTML = "";
+      filteredChannels.forEach((channel, idx) => {
+        const card = document.createElement("div");
+        card.className = "relative bg-blue-600 hover:bg-blue-800 text-white rounded-lg flex flex-col items-center justify-between p-3 cursor-pointer";
+        card.onclick = () => { currentIndex = idx; playChannel(filteredChannels[idx]); };
+
+        const img = document.createElement("img");
+        img.src = channel.logo;
+        img.alt = channel.name;
+        img.className = "w-16 h-16 mb-2 rounded";
+        card.appendChild(img);
+
+        const span = document.createElement("span");
+        span.textContent = channel.name;
+        span.className = "text-sm text-center";
+        card.appendChild(span);
+
+        const favBtn = document.createElement("button");
+        favBtn.innerHTML = favoriteChannels.some(f => f.url === channel.url) ? "⭐" : "☆";
+        favBtn.className = "absolute top-2 right-2 text-yellow-300 text-xl";
+        favBtn.onclick = e => {
+          e.stopPropagation();
+          toggleFavorite(channel);
+        };
+        card.appendChild(favBtn);
+
+        list.appendChild(card);
+      });
+      if (filteredChannels.length > 0) {
+        currentIndex = 0;
+        playChannel(filteredChannels[0]);
+      }
+    }
+
+    function playChannel(channel) {
+      const v = document.getElementById("videoPlayer");
+      v.src = channel.url;
+      v.play();
+    }
+
+    function toggleFavorite(channel) {
+      const i = favoriteChannels.findIndex(f => f.url === channel.url);
+      if (i !== -1) favoriteChannels.splice(i, 1);
+      else favoriteChannels.push(channel);
+      localStorage.setItem("favorites", JSON.stringify(favoriteChannels));
+      applyFilters();
+    }
+
+    document.getElementById("modeToggle").onclick = () => {
+      document.documentElement.classList.toggle("dark");
+      document.body.classList.toggle("bg-gray-900");
+      document.body.classList.toggle("bg-white");
+      document.body.classList.toggle("text-white");
+      document.body.classList.toggle("text-black");
+    };
+
+    document.getElementById("categorySelect").onchange = applyFilters;
+    document.getElementById("searchInput").oninput = applyFilters;
+    document.getElementById("favoriteToggle").onchange = applyFilters;
+
+    function scrollToContact() {
+      const contact = document.getElementById("contactSection");
+      contact.scrollIntoView({ behavior: "smooth" });
+      document.querySelectorAll(".contact-icon img").forEach(icon => {
+        icon.classList.add("highlight-icon");
+        setTimeout(() => icon.classList.remove("highlight-icon"), 4000);
+      });
+    }
+
+    // Floating button visibility toggle
+    const observer = new IntersectionObserver(entries => {
+      const btn = document.getElementById("floatingBtn");
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          btn.style.opacity = "0";
+          btn.style.pointerEvents = "none";
+        } else {
+          btn.style.opacity = "1";
+          btn.style.pointerEvents = "auto";
+        }
+      });
+    });
+    observer.observe(document.getElementById("contactSection"));
+
+    init();
+  </script>
+</body>
+</html>
+<script async data-explicit-opt-in="true" data-cookie-opt-in="true" data-deployment-id="dpl_BJur6wvXrzKWaRyimYnFrk8Fhro2" src="https://vercel.live/_next-live/feedback/feedback.js"></script>
